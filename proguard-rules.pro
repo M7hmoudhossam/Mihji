@@ -1,0 +1,6 @@
+-keep class com.videomimic.app.data.** { *; }
+-keepattributes Signature, *Annotation*
+-keep,allowobfuscation,allowshrinking interface retrofit2.Call
+-keep,allowobfuscation,allowshrinking class kotlin.coroutines.Continuation
+-dontwarn okhttp3.**
+-dontwarn retrofit2.**
