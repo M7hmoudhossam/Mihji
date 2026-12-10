@@ -1,0 +1,75 @@
+name: Organize & Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Organize flat files into Android structure
+        run: |
+          python3 - << 'EOF'
+          import os, shutil
+
+          # إذا كان مجلد app موجوداً بالفعل فلا حاجة لإعادة الترتيب
+          if os.path.isdir("app") and os.path.isdir("app/src/main"):
+              print("Project structure already organized.")
+              exit(0)
+
+          os.makedirs("app/src/main/java/com/videomimic/app/data", exist_ok=True)
+          os.makedirs("app/src/main/java/com/videomimic/app/domain", exist_ok=True)
+          os.makedirs("app/src/main/java/com/videomimic/app/ui/theme", exist_ok=True)
+          os.makedirs("app/src/main/res/values", exist_ok=True)
+
+          moves = {
+              "MainActivity.kt": "app/src/main/java/com/videomimic/app/MainActivity.kt",
+              "SettingsStore.kt": "app/src/main/java/com/videomimic/app/data/SettingsStore.kt",
+              "VideoApi.kt": "app/src/main/java/com/videomimic/app/data/VideoApi.kt",
+              "VideoRepository.kt": "app/src/main/java/com/videomimic/app/data/VideoRepository.kt",
+              "StylePromptBuilder.kt": "app/src/main/java/com/videomimic/app/domain/StylePromptBuilder.kt",
+              "MainViewModel.kt": "app/src/main/java/com/videomimic/app/ui/MainViewModel.kt",
+              "GenerateScreen.kt": "app/src/main/java/com/videomimic/app/ui/GenerateScreen.kt",
+              "SettingsScreen.kt": "app/src/main/java/com/videomimic/app/ui/SettingsScreen.kt",
+              "VideoPlayer.kt": "app/src/main/java/com/videomimic/app/ui/VideoPlayer.kt",
+              "Theme.kt": "app/src/main/java/com/videomimic/app/ui/theme/Theme.kt",
+              "AndroidManifest.xml": "app/src/main/AndroidManifest.xml",
+              "themes.xml": "app/src/main/res/values/themes.xml",
+              "strings.xml": "app/src/main/res/values/strings.xml",
+              "proguard-rules.pro": "app/proguard-rules.pro",
+          }
+
+          for src, dst in moves.items():
+              if os.path.exists(src):
+                  shutil.move(src, dst)
+                  print(f"Moved {src} -> {dst}")
+
+          # لو يوجد ملف build.gradle.kts واحد فقط، ننسخه إلى app/build.gradle.kts إن لم يكن موجوداً
+          if os.path.exists("build.gradle.kts") and not os.path.exists("app/build.gradle.kts"):
+              shutil.copy("build.gradle.kts", "app/build.gradle.kts")
+          EOF
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build Debug APK
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: VideoMimic-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
